@@ -1,0 +1,259 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="Personal investment and finance tracker">
+<title>My Investment Tracker</title>
+<link rel="manifest" href="manifest.json">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#101827;color:#f1f5f9;padding:16px}
+header{padding:20px 0}
+header h1{font-size:25px;color:#60a5fa}
+header p{color:#94a3b8;margin-top:6px}
+nav{display:flex;overflow-x:auto;gap:8px;margin:18px 0}
+nav button{padding:11px 16px;border:0;border-radius:9px;background:#263449;color:white;white-space:nowrap}
+nav button.active{background:#2563eb}
+section{display:none}
+section.active{display:block}
+.card{background:#1e293b;padding:17px;border-radius:13px;margin-bottom:14px}
+.card h2{font-size:17px;margin-bottom:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.metric{min-height:100px}
+.metric p{color:#94a3b8;font-size:12px}
+.metric strong{display:block;font-size:21px;margin-top:12px}
+input,select{width:100%;padding:12px;margin:7px 0 13px;background:#334155;color:white;border:1px solid #475569;border-radius:8px}
+label{font-size:13px;color:#cbd5e1}
+button.action{width:100%;background:#2563eb;color:white;border:none;border-radius:9px;padding:13px;margin-top:7px;font-weight:bold}
+.item{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #334155}
+.green{color:#4ade80}
+.blue{color:#60a5fa}
+canvas{width:100%;height:220px}
+.small{font-size:12px;color:#94a3b8;margin-top:8px}
+@media(min-width:700px){body{max-width:900px;margin:auto}}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>My Investment Tracker</h1>
+<p>Build wealth. Track progress. Reach ₹1 Crore.</p>
+</header>
+
+<nav>
+<button class="active" onclick="showTab('dashboard',this)">Dashboard</button>
+<button onclick="showTab('investments',this)">Investments</button>
+<button onclick="showTab('projection',this)">Projection</button>
+<button onclick="showTab('settings',this)">Settings</button>
+</nav>
+
+<section id="dashboard" class="active">
+<div class="grid">
+<div class="card metric"><p>Monthly Income</p><strong id="income">₹60,000</strong></div>
+<div class="card metric"><p>Monthly Investment</p><strong id="investment">₹0</strong></div>
+<div class="card metric"><p>Portfolio Value</p><strong id="portfolio">₹0</strong></div>
+<div class="card metric"><p>Target Wealth</p><strong class="green">₹1 Crore</strong></div>
+</div>
+
+<div class="card">
+<h2>Investment Allocation</h2>
+<div id="allocation"></div>
+</div>
+
+<div class="card">
+<h2>Portfolio Growth</h2>
+<canvas id="growthChart"></canvas>
+<p class="small">Illustrative projection based on assumed returns.</p>
+</div>
+</section>
+
+<section id="investments">
+<div class="card">
+<h2>Add Investment</h2>
+<label>Investment Category</label>
+<select id="category">
+<option>Gold</option>
+<option>Silver</option>
+<option>Nifty 50 SIP</option>
+<option>PPF</option>
+<option>PLI</option>
+<option>RD</option>
+<option>Other</option>
+</select>
+<label>Monthly Amount (₹)</label>
+<input type="number" id="amount" placeholder="Enter amount">
+<button class="action" onclick="addInvestment()">Add Investment</button>
+</div>
+<div class="card">
+<h2>My Investments</h2>
+<div id="investmentList"></div>
+</div>
+</section>
+
+<section id="projection">
+<div class="card">
+<h2>15-Year Wealth Projection</h2>
+<label>Annual Expected Return (%)</label>
+<input type="number" id="returns" value="12">
+<label>Investment Duration (Years)</label>
+<input type="number" id="years" value="15">
+<button class="action" onclick="calculate()">Calculate Projection</button>
+<h2 class="green" id="result" style="margin-top:20px">₹0</h2>
+<p class="small">Estimated future value, not guaranteed returns.</p>
+</div>
+<div class="card">
+<h2>Wealth Goal</h2>
+<p>Target: ₹1,00,00,000</p>
+<div id="goalProgress"></div>
+</div>
+</section>
+
+<section id="settings">
+<div class="card">
+<h2>Financial Settings</h2>
+<label>Monthly Salary (₹)</label>
+<input type="number" id="salary" value="60000">
+<button class="action" onclick="saveSettings()">Save Settings</button>
+</div>
+<div class="card">
+<h2>Data Management</h2>
+<button class="action" onclick="exportData()">Export Backup</button>
+<button class="action" onclick="resetData()">Reset Data</button>
+</div>
+</section>
+
+<script>
+let investments=JSON.parse(localStorage.getItem("investments")||"[]");
+let salary=Number(localStorage.getItem("salary")||60000);
+
+function save(){
+localStorage.setItem("investments",JSON.stringify(investments));
+}
+
+function showTab(id,button){
+document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+button.classList.add("active");
+}
+
+function addInvestment(){
+let category=document.getElementById("category").value;
+let amount=Number(document.getElementById("amount").value);
+if(amount<=0){alert("Enter a valid amount");return;}
+let existing=investments.find(x=>x.category===category);
+if(existing){existing.amount=amount;}
+else{investments.push({category,amount});}
+save();
+render();
+document.getElementById("amount").value="";
+}
+
+function render(){
+let total=investments.reduce((a,b)=>a+b.amount,0);
+document.getElementById("income").innerText="₹"+salary.toLocaleString("en-IN");
+document.getElementById("investment").innerText="₹"+total.toLocaleString("en-IN");
+document.getElementById("portfolio").innerText="₹"+(total*12).toLocaleString("en-IN");
+document.getElementById("salary").value=salary;
+
+document.getElementById("investmentList").innerHTML=
+investments.map(x=>`
+<div class="item">
+<span>${x.category}</span>
+<strong>₹${x.amount.toLocaleString("en-IN")}</strong>
+</div>`).join("");
+
+document.getElementById("allocation").innerHTML=
+investments.map(x=>`
+<div class="item">
+<span>${x.category}</span>
+<strong class="blue">₹${x.amount.toLocaleString("en-IN")}/month</strong>
+</div>`).join("");
+
+drawChart();
+}
+
+function saveSettings(){
+salary=Number(document.getElementById("salary").value);
+localStorage.setItem("salary",salary);
+render();
+alert("Settings saved");
+}
+
+function calculate(){
+let total=investments.reduce((a,b)=>a+b.amount,0);
+let rate=Number(document.getElementById("returns").value)/1200;
+let months=Number(document.getElementById("years").value)*12;
+let future=rate===0?total*months:
+total*((Math.pow(1+rate,months)-1)/rate)*(1+rate);
+
+document.getElementById("result").innerText=
+"₹"+Math.round(future).toLocaleString("en-IN");
+
+document.getElementById("goalProgress").innerText=
+"Goal completion: "+Math.min(100,future/10000000*100).toFixed(1)+"%";
+}
+
+function drawChart(){
+let canvas=document.getElementById("growthChart");
+let ctx=canvas.getContext("2d");
+canvas.width=canvas.clientWidth*devicePixelRatio;
+canvas.height=220*devicePixelRatio;
+ctx.scale(devicePixelRatio,devicePixelRatio);
+
+let total=investments.reduce((a,b)=>a+b.amount,0);
+let w=canvas.clientWidth,h=220;
+let max=Math.max(1,total*12*30);
+
+ctx.strokeStyle="#60a5fa";
+ctx.lineWidth=3;
+ctx.beginPath();
+
+for(let i=0;i<=15;i++){
+let rate=0.12/12;
+let months=i*12;
+let value=rate===0?total*months:
+total*((Math.pow(1+rate,months)-1)/rate)*(1+rate);
+let x=i*w/15;
+let y=h-20-(value/max)*(h-40);
+if(i===0)ctx.moveTo(x,y);
+else ctx.lineTo(x,y);
+}
+ctx.stroke();
+}
+
+function exportData(){
+let data=JSON.stringify({salary,investments},null,2);
+let blob=new Blob([data],{type:"application/json"});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");
+a.href=url;
+a.download="investment-backup.json";
+a.click();
+URL.revokeObjectURL(url);
+}
+
+function resetData(){
+if(confirm("Delete all investment data?")){
+investments=[];
+save();
+render();
+}
+}
+
+render();
+
+if("serviceWorker" in navigator){
+window.addEventListener("load",()=>{
+navigator.serviceWorker.register("./service-worker.js").catch(console.error);
+});
+}
+</script>
+
+</body>
+</html>
